@@ -70,13 +70,14 @@ export const createGoogleAdsCampaignFunction = inngest.createFunction(
 
       budgetResource = await step.run('create-campaign-budget', async () => {
         const client = await initGoogleAdsClient(credentials);
-        const budgetMicros = campaignData.budget * 1000000; // Convert dollars to micros
-        return await createCampaignBudget(client, `${campaignData.campaignName} Budget`, budgetMicros);
+        // Use budgetMicros directly from workflow input (no conversion needed)
+        return await createCampaignBudget(client, `${campaignData.campaignName} Budget`, campaignData.budgetMicros);
       });
 
       campaignResource = await step.run('create-campaign', async () => {
         const client = await initGoogleAdsClient(credentials);
-        return await createCampaign(client, campaignData.campaignName, budgetResource, 'PAUSED', campaignData.locationId);
+        // Use locationIds array from workflow input for campaign targeting
+        return await createCampaign(client, campaignData.campaignName, budgetResource, 'PAUSED', campaignData.locationIds);
       });
 
       adGroupResource = await step.run('create-ad-group', async () => {
@@ -92,7 +93,8 @@ export const createGoogleAdsCampaignFunction = inngest.createFunction(
 
       const keywordResources = await step.run('create-keywords', async () => {
         const client = await initGoogleAdsClient(credentials);
-        return await createKeywords(client, adGroupResource, campaignData.keywords);
+        // Use keywordMatchType from workflow input for all keywords
+        return await createKeywords(client, adGroupResource, campaignData.keywords, campaignData.keywordMatchType);
       });
 
       console.log(`Successfully created Google Ads campaign resources`);

@@ -53,3 +53,4 @@ export interface CampaignResult {
  * @typedef CampaignStatus
  * @description Type definition for the status of a Google Ads campaign.
  */
+export type CampaignStatus = "ENABLED" | "PAUSED";
