@@ -15,13 +15,17 @@ function isValidUrl(url: string): boolean {
   }
 }
 
+import type { KeywordMatchType } from './types';
+
 export function validateAdData(
   campaignName: string | undefined,
   adGroupName: string | undefined,
-  budget: number | undefined,
+  budgetMicros: number | undefined,
   headlines: string[],
   descriptions: string[],
   finalUrl: string | undefined,
+  locationIds: string[] | undefined,
+  keywordMatchType: KeywordMatchType | undefined,
 ): void {
   if (!campaignName || campaignName.trim().length === 0) {
     throw new Error('Validation Error: Campaign name is required.');
@@ -31,8 +35,16 @@ export function validateAdData(
     throw new Error('Validation Error: Ad Group name is required.');
   }
 
-  if (typeof budget !== 'number' || budget <= 0) {
-    throw new Error('Validation Error: Budget must be a positive number.');
+  if (typeof budgetMicros !== 'number' || budgetMicros <= 0) {
+    throw new Error('Validation Error: Budget (micros) must be a positive number.');
+  }
+
+  if (!locationIds || !Array.isArray(locationIds) || locationIds.length === 0) {
+    throw new Error('Validation Error: At least one location ID is required.');
+  }
+
+  if (!keywordMatchType || !['EXACT', 'PHRASE', 'BROAD'].includes(keywordMatchType)) {
+    throw new Error('Validation Error: Keyword match type must be EXACT, PHRASE, or BROAD.');
   }
 
   if (headlines.length < MIN_HEADLINES_REQUIRED) {

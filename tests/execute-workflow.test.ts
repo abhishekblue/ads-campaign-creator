@@ -42,6 +42,11 @@ describe('executeWorkflowFunction', () => {
     data: {
       userId: 'test-user-123',
       workflowId: 'test-workflow-456',
+      spreadsheetId: 'test-spreadsheet-id',
+      sheetName: 'Test Sheet',
+      budgetMicros: 1000000, // $10
+      locationIds: ['2840'], // USA
+      keywordMatchType: 'EXACT',
       productData: {
         category: 'electronics',
         brand: 'Test Brand',
@@ -271,6 +276,12 @@ describe('executeWorkflowFunction', () => {
         data: {
           userId: 'test-user-123',
           workflowId: 'test-workflow-456',
+          spreadsheetId: 'test-spreadsheet-id',
+          sheetName: 'Test Sheet',
+          budgetMicros: 1000000,
+          locationIds: ['2840'],
+          keywordMatchType: 'EXACT',
+          // productData is optional, so not providing it
         },
       };
 
@@ -344,6 +355,70 @@ describe('executeWorkflowFunction', () => {
       await expect(
         handler({ event: invalidEvent, step: mockStep })
       ).rejects.toThrow(); // Should throw due to Zod validation
+    });
+
+    it('should reject workflow with invalid budgetMicros (negative)', async () => {
+      const invalidEvent = {
+        data: {
+          ...mockEvent.data,
+          budgetMicros: -1000000, // Negative budget
+        },
+      };
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const handler = (executeWorkflowFunction as any).handler || (executeWorkflowFunction as any).fn;
+
+      await expect(
+        handler({ event: invalidEvent, step: mockStep })
+      ).rejects.toThrow('Budget must be a positive number'); // Should throw due to Zod validation
+    });
+
+    it('should reject workflow with invalid budgetMicros (zero)', async () => {
+      const invalidEvent = {
+        data: {
+          ...mockEvent.data,
+          budgetMicros: 0, // Zero budget
+        },
+      };
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const handler = (executeWorkflowFunction as any).handler || (executeWorkflowFunction as any).fn;
+
+      await expect(
+        handler({ event: invalidEvent, step: mockStep })
+      ).rejects.toThrow('Budget must be a positive number'); // Should throw due to Zod validation
+    });
+
+    it('should reject workflow with empty locationIds array', async () => {
+      const invalidEvent = {
+        data: {
+          ...mockEvent.data,
+          locationIds: [], // Empty array
+        },
+      };
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const handler = (executeWorkflowFunction as any).handler || (executeWorkflowFunction as any).fn;
+
+      await expect(
+        handler({ event: invalidEvent, step: mockStep })
+      ).rejects.toThrow('At least one location ID is required'); // Should throw due to Zod validation
+    });
+
+    it('should reject workflow with invalid keywordMatchType', async () => {
+      const invalidEvent = {
+        data: {
+          ...mockEvent.data,
+          keywordMatchType: 'INVALID_TYPE', // Invalid keyword match type
+        },
+      };
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const handler = (executeWorkflowFunction as any).handler || (executeWorkflowFunction as any).fn;
+
+      await expect(
+        handler({ event: invalidEvent, step: mockStep })
+      ).rejects.toThrow('Invalid enum value'); // Should throw due to Zod validation
     });
   });
 });

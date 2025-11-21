@@ -21,6 +21,11 @@ const ExecuteWorkflowSchema = z.object({
   workflowId: z.string(),
   spreadsheetId: z.string(),
   sheetName: z.string(),
+  budgetMicros: z.number().min(1, "Budget must be a positive number"),
+  locationIds: z.array(z.string()).min(1, "At least one location ID is required"),
+  keywordMatchType: z.enum(["EXACT", "PHRASE", "BROAD"]).refine((val) => ["EXACT", "PHRASE", "BROAD"].includes(val), {
+    message: "Keyword match type must be EXACT, PHRASE, or BROAD"
+  }),
   productData: z.object({
     category: z.string().optional(),
     brand: z.string().optional(),
@@ -156,7 +161,7 @@ export const executeWorkflowFunction = inngest.createFunction(
 
     try {
       // Validate input data
-      const { userId, workflowId, spreadsheetId, sheetName, productData } = ExecuteWorkflowSchema.parse(event.data);
+      const { userId, workflowId, spreadsheetId, sheetName, productData, budgetMicros, locationIds, keywordMatchType } = ExecuteWorkflowSchema.parse(event.data);
 
       console.log(`Starting AI Ads workflow for user: ${userId}, workflow: ${workflowId}`);
 
@@ -299,12 +304,13 @@ export const executeWorkflowFunction = inngest.createFunction(
       const campaignData = {
         campaignName,
         adGroupName: `${campaignName} Ad Group`,
-        budget: 10, // default $10
+        budgetMicros,
         headlines: allHeadlines,
         descriptions: allDescriptions,
         finalUrl: 'https://lf.media', // Use default URL
         keywords,
-        locationId: '2840', // USA
+        locationIds,
+        keywordMatchType,
       };
 
       console.log('Constructed campaign data:', {

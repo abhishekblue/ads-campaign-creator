@@ -12,20 +12,27 @@ export interface GoogleAdsCredentials {
 }
 
 /**
+ * @typedef KeywordMatchType
+ * @description Enum for keyword match types in Google Ads
+ */
+export type KeywordMatchType = "EXACT" | "PHRASE" | "BROAD";
+
+/**
  * @interface CampaignInput
  * @description Interface for input parameters to create a Google Ads campaign.
  */
 export interface CampaignInput {
   campaignName: string;
   adGroupName: string;
-  budget: number;
+  budgetMicros: number;
   headlines: string[];
   descriptions: string[];
   finalUrl: string;
   path1?: string;
   path2?: string;
   keywords: string[];
-  locationId: string;
+  locationIds: string[];
+  keywordMatchType: KeywordMatchType;
 }
 
 /**
@@ -46,4 +53,3 @@ export interface CampaignResult {
  * @typedef CampaignStatus
  * @description Type definition for the status of a Google Ads campaign.
  */
-export type CampaignStatus = "ENABLED" | "PAUSED";
