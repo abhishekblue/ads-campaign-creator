@@ -1,0 +1,204 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Plan {
+  Starter
+  Pro
+  Premium
+  PayAsYouGo
+  Trial
+}
+
+enum SubscriptionStatus {
+  Active
+  Trial
+  Expired
+  Cancelled
+}
+
+enum SheetType {
+  Sid
+  Sonu
+}
+
+enum WorkflowStatus {
+  Active
+  Inactive
+  Deleted
+}
+
+enum WorkflowExecutionStatus {
+  Pending
+  Running
+  Completed
+  Failed
+}
+
+enum CampaignStatus {
+  Created
+  Active
+  Paused
+  Failed
+}
+
+model User {
+  id                   String                 @id @default(cuid())
+  clerk_id             String                 @unique @map("clerk_id")
+  email                String
+  plan                 Plan                   @default(Trial) @map("plan")
+  subscription_status  SubscriptionStatus     @default(Trial) @map("subscription_status")
+  razorpay_card_token  String?                @map("razorpay_card_token")
+  createdAt            DateTime               @default(now()) @map("created_at")
+  updatedAt            DateTime               @updatedAt @map("updated_at")
+
+  usages               Usage[]
+  workflows            Workflow[]
+  googleSheetsConnections GoogleSheetsConnection[]
+  googleAdsConnections GoogleAdsConnection[]
+  auditLogs            AuditLog[]
+  rateLimitTrackings    RateLimitTracking[]
+
+  @@map("User")
+  @@index([id, createdAt])
+}
+
+model Usage {
+  id                   String                 @id @default(cuid())
+  userId               String                 @map("user_id")
+  trial_start_date     DateTime               @map("trial_start_date")
+  trial_end_date       DateTime               @map("trial_end_date")
+  campaigns_count      Int                    @default(0) @map("campaigns_count")
+  is_trial_active      Boolean                @default(true) @map("is_trial_active")
+  subscription_status  SubscriptionStatus     @default(Trial) @map("subscription_status")
+  last_workflow_executed_at DateTime?          @map("last_workflow_executed_at")
+  createdAt            DateTime               @default(now()) @map("created_at")
+  updatedAt            DateTime               @updatedAt @map("updated_at")
+
+  user                 User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("Usage")
+  @@index([userId, createdAt])
+  @@index([trial_end_date])
+}
+
+model RateLimitTracking {
+  id                   String                 @id @default(cuid())
+  userId               String                 @map("user_id")
+  action               String
+  timestamp            DateTime               @default(now())
+  request_count        Int                    @default(0)
+  window_start         DateTime               @default(now())
+  last_request_at      DateTime               @updatedAt
+  createdAt            DateTime               @default(now()) @map("created_at")
+  updatedAt            DateTime               @updatedAt @map("updated_at")
+
+  user                 User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("RateLimitTracking")
+  @@index([userId, createdAt])
+}
+
+model Workflow {
+  id                   String                 @id @default(cuid())
+  userId               String                 @map("user_id")
+  name                 String
+  spreadsheet_id       String                 @map("spreadsheet_id")
+  sheet_type           SheetType              @map("sheet_type")
+  filter_criteria      Json                   @map("filter_criteria")
+  status               WorkflowStatus         @default(Active) @map("status")
+  createdAt            DateTime               @default(now()) @map("created_at")
+  updatedAt            DateTime               @updatedAt @map("updated_at")
+
+  user                 User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workflowExecutions   WorkflowExecution[]
+
+  @@map("Workflow")
+  @@index([userId, createdAt])
+}
+
+model WorkflowExecution {
+  id                   String                 @id @default(cuid())
+  workflowId           String                 @map("workflow_id")
+  status               WorkflowExecutionStatus @default(Pending) @map("status")
+  inngest_event_id     String?                @map("inngest_event_id")
+  started_at           DateTime?              @map("started_at")
+  completed_at         DateTime?              @map("completed_at")
+  error_message        String?                @map("error_message")
+  step_results         Json                   @default("[]") @map("step_results")
+  createdAt            DateTime               @default(now()) @map("created_at")
+  updatedAt            DateTime               @updatedAt @map("updated_at")
+
+  workflow             Workflow               @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  campaigns            Campaign[]
+
+  @@map("WorkflowExecution")
+  @@index([workflowId, createdAt])
+}
+
+model Campaign {
+  id                   String                 @id @default(cuid())
+  workflowExecutionId  String                 @map("workflow_execution_id")
+  google_ads_campaign_id String                @map("google_ads_campaign_id")
+  campaign_name        String                 @map("campaign_name")
+  status               CampaignStatus         @default(Created) @map("status")
+  createdAt            DateTime               @default(now()) @map("created_at")
+  updatedAt            DateTime               @updatedAt @map("updated_at")
+
+  workflowExecution    WorkflowExecution      @relation(fields: [workflowExecutionId], references: [id], onDelete: Cascade)
+
+  @@map("Campaign")
+  @@index([workflowExecutionId, createdAt])
+}
+
+model GoogleSheetsConnection {
+  id                   String                 @id @default(cuid())
+  userId               String                 @map("user_id")
+  access_token         String                 @map("access_token")
+  refresh_token        String                 @map("refresh_token")
+  expires_at           DateTime               @map("expires_at")
+  last_synced_at       DateTime?              @map("last_synced_at")
+  createdAt            DateTime               @default(now()) @map("created_at")
+  updatedAt            DateTime               @updatedAt @map("updated_at")
+
+  user                 User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("GoogleSheetsConnection")
+  @@index([userId, createdAt])
+}
+
+model GoogleAdsConnection {
+  id                   String                 @id @default(cuid())
+  userId               String                 @map("user_id")
+  customer_id          String                 @map("customer_id")
+  access_token         String                 @map("access_token")
+  refresh_token        String                 @map("refresh_token")
+  expires_at           DateTime               @map("expires_at")
+  createdAt            DateTime               @default(now()) @map("created_at")
+  updatedAt            DateTime               @updatedAt @map("updated_at")
+
+  user                 User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("GoogleAdsConnection")
+  @@index([userId, createdAt])
+}
+
+model AuditLog {
+  id                   String                 @id @default(cuid())
+  userId               String                 @map("user_id")
+  action               String
+  details              Json
+  timestamp            DateTime               @default(now())
+  createdAt            DateTime               @default(now()) @map("created_at")
+  updatedAt            DateTime               @updatedAt @map("updated_at")
+
+  user                 User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("AuditLog")
+  @@index([userId, createdAt])
+}
