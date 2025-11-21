@@ -8,6 +8,18 @@ import { checkRateLimit } from '@/lib/services/rateLimiting';
 const ExecuteWorkflowRequestSchema = z.object({
   userId: z.string(),
   workflowId: z.string(),
+  spreadsheetId: z.string(),
+  sheetName: z.string(),
+  budgetMicros: z.number().min(1, "Budget must be a positive number"),
+  locationIds: z.array(z.string()).min(1, "At least one location ID is required"),
+  keywordMatchType: z.enum(["EXACT", "PHRASE", "BROAD"]),
+  keywords: z.array(z.string()).min(1, "At least one keyword is required").default(['test keyword', 'automation test']),
+  finalUrl: z.string().url("Final URL must be a valid URL").default('https://example.com'),
+  productData: z.object({
+    category: z.string().optional(),
+    brand: z.string().optional(),
+    features: z.array(z.string()).optional(),
+  }).optional(),
 });
 
 // Define types for the workflow data
@@ -251,7 +263,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { userId, workflowId } = validationResult.data;
+    const { 
+      userId, 
+      workflowId, 
+      spreadsheetId, 
+      sheetName, 
+      budgetMicros, 
+      locationIds, 
+      keywordMatchType,
+      keywords,
+      finalUrl,
+      productData 
+    } = validationResult.data;
 
     // Verify that the authenticated user matches the userId in the request
     if (clerkUserId !== userId) {
@@ -276,12 +299,20 @@ export async function POST(req: NextRequest) {
         setTimeout(() => reject(new Error('Inngest connection timeout')), 5000);
       });
 
-      // Try to send event to Inngest
+      // Try to send event to Inngest with all required parameters
       const inngestPromise = inngest.send({
         name: 'workflow/execute',
         data: {
           userId,
           workflowId,
+          spreadsheetId,
+          sheetName,
+          budgetMicros,
+          locationIds,
+          keywordMatchType,
+          keywords,
+          finalUrl,
+          productData,
         },
       });
 

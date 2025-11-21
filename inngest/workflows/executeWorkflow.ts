@@ -26,6 +26,8 @@ const ExecuteWorkflowSchema = z.object({
   keywordMatchType: z.enum(["EXACT", "PHRASE", "BROAD"]).refine((val) => ["EXACT", "PHRASE", "BROAD"].includes(val), {
     message: "Keyword match type must be EXACT, PHRASE, or BROAD"
   }),
+  keywords: z.array(z.string()).min(1, "At least one keyword is required").default(['marketing', 'advertising']),
+  finalUrl: z.string().url("Final URL must be a valid URL").default('https://example.com'),
   productData: z.object({
     category: z.string().optional(),
     brand: z.string().optional(),
@@ -161,7 +163,7 @@ export const executeWorkflowFunction = inngest.createFunction(
 
     try {
       // Validate input data
-      const { userId, workflowId, spreadsheetId, sheetName, productData, budgetMicros, locationIds, keywordMatchType } = ExecuteWorkflowSchema.parse(event.data);
+      const { userId, workflowId, spreadsheetId, sheetName, productData, budgetMicros, locationIds, keywordMatchType, keywords, finalUrl } = ExecuteWorkflowSchema.parse(event.data);
 
       console.log(`Starting AI Ads workflow for user: ${userId}, workflow: ${workflowId}`);
 
@@ -274,8 +276,7 @@ export const executeWorkflowFunction = inngest.createFunction(
           ? `${productData.category} Campaign`
           : `AI Generated Campaign ${new Date().toLocaleDateString('en-US', { day: '2-digit', month: 'short' })} ${new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
 
-      // Keywords - use defaults since GoogleSheetsRow doesn't contain keywords
-      const keywords = ['test keyword', 'automation test', 'workflow test'];
+      // Keywords are now provided by the user via dynamic input parameters
 
       // Get headlines and descriptions from all validated copies
       const allHeadlines = validationResult.validatedCopies.flatMap(copy => copy.headlines).slice(0, 3); // Max 3 headlines for Google Ads
@@ -307,7 +308,7 @@ export const executeWorkflowFunction = inngest.createFunction(
         budgetMicros,
         headlines: allHeadlines,
         descriptions: allDescriptions,
-        finalUrl: 'https://lf.media', // Use default URL
+        finalUrl: finalUrl,
         keywords,
         locationIds,
         keywordMatchType,
@@ -345,8 +346,8 @@ export const executeWorkflowFunction = inngest.createFunction(
             status: 'success'
           }] : [],
           accountInfo: {
-            customerId: 'test-customer-id', // Placeholder - in real app this would come from credentials
-            accountName: 'Test Account'
+            customerId: customerId,
+            accountName: `Google Ads Account ${customerId}` // Use actual customer ID from credentials
           }
         }
       });
