@@ -44,7 +44,7 @@ export async function createCampaignBudget(
  * @param {string} campaignName - The name for the new campaign.
  * @param {string} budgetResourceName - The resource name of the campaign budget.
  * @param {CampaignStatus} campaignStatus - The desired status of the campaign.
- * @param {string} locationId - The ID of the target location.
+ * @param {string[]} locationIds - Array of location IDs for targeting.
  * @returns {Promise<string>} A promise that resolves to the resource name of the created campaign.
  * @throws {Error} If the campaign creation fails.
  */
@@ -53,9 +53,14 @@ export async function createCampaign(
   campaignName: string,
   budgetResourceName: string,
   campaignStatus: CampaignStatus,
-  locationId: string
+  locationIds: string[]
 ): Promise<string> {
   try {
+    // Input validation - ensure locationIds array is not empty
+    if (!locationIds || locationIds.length === 0) {
+      throw new Error("Location IDs array cannot be empty for campaign targeting");
+    }
+
     const campaignOperation = {
       name: campaignName,
       advertising_channel_type: "SEARCH",
@@ -68,9 +73,10 @@ export async function createCampaign(
         target_partner_search_network: false,
       },
       contains_eu_political_advertising: enums.EuPoliticalAdvertisingStatus.DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING,
-						target_spend: {
-							cpc_bid_ceiling_micros: 3000000, // Maximum CPC of 3 units
-						},
+      // Note: Using TARGET_SPEND bidding strategy - budget amount is controlled via campaign budget
+      target_spend: {
+        // Removed hardcoded cpc_bid_ceiling_micros - budget is now controlled by campaign budget amount
+      },
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -82,17 +88,18 @@ export async function createCampaign(
 
     const campaignResourceName = campaignResults.results[0].resource_name;
 
-    // Add location targeting
-    const criterionOperation = {
+    // Add location targeting for each location in the array
+    const criterionOperations = locationIds.map((locationId) => ({
       campaign: campaignResourceName,
       location: {
         geo_target_constant: `geoTargetConstants/${locationId}`,
       },
-    };
+    }));
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await customer.campaignCriteria.create([criterionOperation as any]);
+    await customer.campaignCriteria.create(criterionOperations as any);
 
+    console.log(`Campaign "${campaignName}" created with targeting for ${locationIds.length} location(s)`);
     return campaignResourceName;
   } catch (error) {
     console.error("Failed to create campaign:", error);
